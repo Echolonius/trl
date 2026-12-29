@@ -82,7 +82,7 @@ MODEL_REVISIONS = {
     "trl-internal-testing/tiny-Gemma2ForCausalLM": "5b25f835b5ed059c0c282e79f7227f4a929ab235",
     "trl-internal-testing/tiny-Gemma3ForConditionalGeneration": "82a229b52bdddb50c4d1d79d723e48579a9b79f7",
     "trl-internal-testing/tiny-Gemma3ForConditionalGeneration-teacher": "06e02297cbeb4f09d71aaa209d0136c016bda4c8",
-    "trl-internal-testing/tiny-Gemma4ForConditionalGeneration": "0dc1746b7f9f623b748e735ed5a4302eb4baf346",
+    "trl-internal-testing/tiny-Gemma4ForConditionalGeneration": "fadc3c94676f47c4164629c6bafa4d40268e8d05",
     "trl-internal-testing/tiny-Gemma4ForConditionalGeneration-26B-A4B": "dc158b424cdfd51c8ac42fef90e81cf47cd47b7d",
     "trl-internal-testing/tiny-Gemma4UnifiedForConditionalGeneration": "e6819c4484603f2eaa6922e16c051f2b4fceea25",
     "trl-internal-testing/tiny-Gemma4UnifiedForConditionalGeneration-teacher": "13ac1339bfb5f9bbd97bef8ec2e5b912cd5bfd70",
@@ -102,8 +102,8 @@ MODEL_REVISIONS = {
     "trl-internal-testing/tiny-Idefics2ForConditionalGeneration-teacher": "f899fab9bb722e6ed70c4233492dac7271bd4ee1",
     "trl-internal-testing/tiny-Idefics3ForConditionalGeneration": "ae70d0c8b17b38347e1f7d15d064efc077048781",
     "trl-internal-testing/tiny-Idefics3ForConditionalGeneration-teacher": "4d3bf77f644a13143022ac27c57144a7d9164c81",
-    "trl-internal-testing/tiny-Inkling2ForConditionalGeneration": "03440e4f995792e355ee918423da6e1714fa12e5",
-    "trl-internal-testing/tiny-Inkling2LoopForConditionalGeneration": "5e761216759d5d040c09f458d5f077b9aaa5ac78",
+    "trl-internal-testing/tiny-Inkling2ForConditionalGeneration": "1a2b1ab00acccee552f1831b88300f3064cc9e30",
+    "trl-internal-testing/tiny-Inkling2LoopForConditionalGeneration": "472c147e39d4b568f879ca4b7d88de09561d635b",
     "trl-internal-testing/tiny-InklingForConditionalGeneration": "0e2558582d4c6c8538d178db0c2df065ac5a9ac5",
     "trl-internal-testing/tiny-InternVLForConditionalGeneration": "99c02d42d51fd4f83e12f19850a126627d473109",
     "trl-internal-testing/tiny-InternVLForConditionalGeneration-teacher": "e8f8399055e89913727efffb98ac1ceff37b1669",
@@ -259,7 +259,7 @@ class TrlTestCase:
         self.tmp_dir = str(tmp_path)
 
 
-def ignore_warnings(message: str = None, category: type[Warning] = Warning) -> Callable:
+def ignore_warnings(message: str | None = None, category: type[Warning] = Warning) -> Callable:
     """
     Decorator to ignore warnings with a specific message and/or category.
 
