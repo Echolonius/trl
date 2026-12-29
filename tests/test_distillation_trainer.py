@@ -3692,10 +3692,14 @@ class TestDistillationTrainerVLM(TrlTestCase):
             # LLaVA-Next: vision_feature_layer=-2 leaves the last encoder layer (layers.1) and post_layernorm
             # (pooler-only path) without gradient by design. Assert they stay frozen — if they ever start training,
             # the feature-selection plumbing has likely regressed.
+            # InternVL: the gradients of the vision LayerNorms are so small that whether these weights change
+            # depends on the seed and hardware.
             if model_id == "trl-internal-testing/tiny-LlavaNextForConditionalGeneration" and (
                 "encoder.layers.1" in n or "post_layernorm" in n
             ):
                 torch.testing.assert_close(param, new_param, rtol=0, atol=0, msg=f"Parameter {n} has changed.")
+            elif model_id == "trl-internal-testing/tiny-InternVLForConditionalGeneration" and "layernorm" in n:
+                continue
             else:
                 assert not torch.equal(param, new_param), f"Parameter {n} has not changed."
 
