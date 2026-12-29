@@ -17,9 +17,9 @@
 # weights. Deriving the checkpoint from the pinned student keeps it compatible with the student's transformers
 # version. Only the floating-point weights that are not quantization metadata change.
 
+import argparse
 import os
 import shutil
-import sys
 import tempfile
 
 import torch
@@ -57,16 +57,23 @@ def perturb_state_dict(state_dict):
 def main():
     from tests.testing_utils import MODEL_REVISIONS
 
-    if len(sys.argv) != 2:
-        raise SystemExit("Usage: python -m scripts.generate_tiny_models.teacher <student_model_id>")
-    student_id = sys.argv[1]
+    parser = argparse.ArgumentParser()
+    parser.add_argument("student_id", help="Tiny model to derive the teacher from, at its pinned revision")
+    parser.add_argument("--create-pr", action="store_true", help="Open a PR instead of skipping an existing repo")
+    parser.add_argument("--revision", help="Add to this existing PR of the repo (e.g. refs/pr/3)")
+    args = parser.parse_args()
+    student_id = args.student_id
     revision = MODEL_REVISIONS[student_id]
     teacher_id = f"{student_id}-teacher"
 
-    if api.repo_exists(teacher_id):
-        print(f"Model {teacher_id} already exists, skipping")
+    exists = api.repo_exists(teacher_id)
+    if exists and not args.create_pr and args.revision is None:
+        print(
+            f"Model {teacher_id} already exists, skipping (pass --create-pr to open a PR, or --revision to update one)"
+        )
         return
-    api.create_repo(teacher_id, exist_ok=True)
+    if not exists:
+        api.create_repo(teacher_id, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as save_dir:
         snapshot_download(student_id, revision=revision, local_dir=save_dir)
@@ -93,8 +100,15 @@ def main():
             repo_id=teacher_id,
             operations=operations,
             commit_message=f"Upload {student_id.split('/')[-1]} teacher",
+            create_pr=exists and args.create_pr,
+            revision=args.revision,
         )
-        print(f'[push_to_hub] Pin it with: "{teacher_id}": "{commit_info.oid}",')
+        # The `MODEL_REVISIONS` entry in tests/testing_utils.py that loads what was just pushed
+        if commit_info.pr_url:
+            print(f"[push_to_hub] PR opened: {commit_info.pr_url}")
+            print(f'[push_to_hub] Test it with: "{teacher_id}": "{commit_info.pr_revision}",')
+        elif not exists:
+            print(f'[push_to_hub] Pin it with: "{teacher_id}": "{commit_info.oid}",')
 
 
 if __name__ == "__main__":

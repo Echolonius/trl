@@ -74,7 +74,7 @@ Note that the seed fixes the RNG stream, not the library that produces it. `chec
 python -m scripts.generate_tiny_models.teacher trl-internal-testing/tiny-Gemma3ForConditionalGeneration
 ```
 
-It reads the student's revision from `MODEL_REVISIONS`, skips repos that already exist, and prints the commit sha to pin the teacher.
+It reads the student's revision from `MODEL_REVISIONS`, skips repos that already exist, and prints the commit sha to pin the teacher. It takes the same `--create-pr` and `--revision` flags as the other scripts, so a teacher can be updated when its student is regenerated.
 
 ## Adding a new tiny model
 

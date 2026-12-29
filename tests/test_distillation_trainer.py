@@ -92,16 +92,16 @@ _TEACHER_MODEL_IDS = {
     "trl-internal-testing/tiny-MistralForCausalLM-0.2": "trl-internal-testing/tiny-MistralForCausalLM-0.2-teacher",
     "trl-internal-testing/tiny-MistralForCausalLM-0.3": "trl-internal-testing/tiny-MistralForCausalLM-0.3-teacher",
     "trl-internal-testing/tiny-MistralForCausalLM-Nemo": "trl-internal-testing/tiny-MistralForCausalLM-Nemo-teacher",
-    "trl-internal-testing/tiny-NemotronHForCausalLM-3.5-lightning": "trl-internal-testing/tiny-NemotronHForCausalLM-nano",
-    "trl-internal-testing/tiny-NemotronHForCausalLM-nano": "trl-internal-testing/tiny-NemotronHForCausalLM-3.5-lightning",
+    "trl-internal-testing/tiny-NemotronHForCausalLM-3.5-lightning": "trl-internal-testing/tiny-NemotronHForCausalLM-super",
+    "trl-internal-testing/tiny-NemotronHForCausalLM-nano": "trl-internal-testing/tiny-NemotronHForCausalLM-super",
     "trl-internal-testing/tiny-NemotronHForCausalLM-super": "trl-internal-testing/tiny-NemotronHForCausalLM-nano",
     "trl-internal-testing/tiny-NemotronHForCausalLM-ultra": "trl-internal-testing/tiny-NemotronHForCausalLM-nano",
     "trl-internal-testing/tiny-Olmo3ForCausalLM": "trl-internal-testing/tiny-Olmo3ForCausalLM-teacher",
     "trl-internal-testing/tiny-Phi3ForCausalLM-3": "trl-internal-testing/tiny-PhimoeForCausalLM",
     "trl-internal-testing/tiny-Phi3ForCausalLM-3.5": "trl-internal-testing/tiny-PhimoeForCausalLM",
     "trl-internal-testing/tiny-PhimoeForCausalLM": "trl-internal-testing/tiny-Phi3ForCausalLM-3.5",
-    "trl-internal-testing/tiny-Qwen2ForCausalLM": "trl-internal-testing/small-Qwen2ForCausalLM-2.5",
-    "trl-internal-testing/tiny-Qwen2ForCausalLM-2.5": "trl-internal-testing/small-Qwen2ForCausalLM-2.5",
+    "trl-internal-testing/tiny-Qwen2ForCausalLM": "trl-internal-testing/tiny-Qwen2ForCausalLM-teacher",
+    "trl-internal-testing/tiny-Qwen2ForCausalLM-2.5": "trl-internal-testing/tiny-Qwen2ForCausalLM-2.5-teacher",
     "trl-internal-testing/tiny-Qwen2ForCausalLM-R1-Distill": "trl-internal-testing/tiny-Qwen2ForCausalLM-R1-Distill-teacher",
     "trl-internal-testing/tiny-Qwen3ForCausalLM": "trl-internal-testing/tiny-Qwen3MoeForCausalLM",
     "trl-internal-testing/tiny-Qwen3ForCausalLM-Instruct-2507": "trl-internal-testing/tiny-Qwen3ForCausalLM",
@@ -120,7 +120,7 @@ _TEACHER_MODEL_IDS = {
     "trl-internal-testing/tiny-Inkling2ForConditionalGeneration": "trl-internal-testing/tiny-Inkling2LoopForConditionalGeneration",
     "trl-internal-testing/tiny-Inkling2LoopForConditionalGeneration": "trl-internal-testing/tiny-Inkling2ForConditionalGeneration",
     "trl-internal-testing/tiny-InternVLForConditionalGeneration": "trl-internal-testing/tiny-InternVLForConditionalGeneration-teacher",
-    "trl-internal-testing/tiny-Lfm2VlForConditionalGeneration-2.5": "trl-internal-testing/tiny-Lfm2MoeForCausalLM-2.5",
+    "trl-internal-testing/tiny-Lfm2VlForConditionalGeneration-2.5": "trl-internal-testing/tiny-Lfm2VlForConditionalGeneration-2.5-teacher",
     "trl-internal-testing/tiny-LlavaForConditionalGeneration": "trl-internal-testing/tiny-Phi3ForCausalLM-3.5",
     "trl-internal-testing/tiny-LlavaNextForConditionalGeneration": "trl-internal-testing/tiny-LlavaNextForConditionalGeneration-teacher",
     "trl-internal-testing/tiny-MiniCPMV4_7ForConditionalGeneration-4.7": "trl-internal-testing/tiny-MiniCPMV4_7ForConditionalGeneration-4.7-teacher",
@@ -706,6 +706,7 @@ class TestDistillationTrainer(TrlTestCase):
     def test_fsdp_teacher_body(self):
         # Regression test for how FSDP2 shards the teacher (#9140)
         model_id = "trl-internal-testing/tiny-Qwen3ForCausalLM"
+        teacher_id = _TEACHER_MODEL_IDS[model_id]
         dataset = load_dataset("trl-internal-testing/zen", "conversational_prompt_only", split="train")
         args = DistillationConfig(
             output_dir=os.environ["TRL_TEST_FSDP_OUTPUT_DIR"],
@@ -716,9 +717,9 @@ class TestDistillationTrainer(TrlTestCase):
             per_device_train_batch_size=1,
             report_to="none",
         )
-        trainer = DistillationTrainer(model=model_id, teacher_model=model_id, args=args, train_dataset=dataset)
+        trainer = DistillationTrainer(model=model_id, teacher_model=teacher_id, args=args, train_dataset=dataset)
         assert all(isinstance(layer, FSDPModule) for layer in trainer.teacher_models[None].model.layers)
-        checkpoint = load_file(hf_hub_download(model_id, "model.safetensors"))
+        checkpoint = load_file(hf_hub_download(teacher_id, "model.safetensors"))
         for name, param in trainer.teacher_models[None].named_parameters():
             torch.testing.assert_close(
                 param.full_tensor().cpu(), checkpoint[name].to(param.dtype), rtol=0, atol=0, msg=name
@@ -739,7 +740,9 @@ class TestDistillationTrainer(TrlTestCase):
             per_device_train_batch_size=1,
             report_to="none",
         )
-        trainer = DistillationTrainer(model=model_id, teacher_model=model_id, args=args, train_dataset=dataset)
+        trainer = DistillationTrainer(
+            model=model_id, teacher_model=_TEACHER_MODEL_IDS[model_id], args=args, train_dataset=dataset
+        )
         assert not isinstance(trainer.teacher_models[None], FullyShardedDataParallel)
         assert next(trainer.teacher_models[None].parameters()).device == trainer.accelerator.device
         assert torch.isfinite(torch.tensor(trainer.train().training_loss))
@@ -1065,6 +1068,7 @@ class TestDistillationTrainer(TrlTestCase):
         trainer.train()
 
         assert trainer.state.log_history[-1]["train_loss"] is not None
+        assert all(torch.isfinite(param).all() for param in trainer.model.parameters())
 
         # Check that the params have changed
         for n, param in previous_trainable_params.items():
@@ -1286,7 +1290,7 @@ class TestDistillationTrainer(TrlTestCase):
         )
         trainer = DistillationTrainer(
             model="trl-internal-testing/tiny-Qwen2ForCausalLM-2.5",
-            teacher_model="trl-internal-testing/small-Qwen2ForCausalLM-2.5",
+            teacher_model="trl-internal-testing/tiny-Qwen2ForCausalLM-2.5-teacher",
             args=training_args,
             train_dataset=dataset,
         )
@@ -3529,7 +3533,7 @@ class TestDistillationTrainerVLM(TrlTestCase):
         )
         trainer = DistillationTrainer(
             model=model_id,
-            teacher_model=model_id,  # self-distillation: no tiny+small VLM fixture pair exists
+            teacher_model=_TEACHER_MODEL_IDS[model_id],
             processing_class=processor,
             args=training_args,
             train_dataset=dataset,
@@ -3620,7 +3624,7 @@ class TestDistillationTrainerVLM(TrlTestCase):
         previous_trainable_params = {n: param.clone() for n, param in trainer.model.named_parameters()}
         trainer.train()
 
-        assert trainer.state.log_history[-1]["train_loss"] is not None
+        assert torch.isfinite(torch.tensor(trainer.state.log_history[-1]["train_loss"]))
 
         # Check that the params have changed
         for n, param in previous_trainable_params.items():
@@ -3674,7 +3678,7 @@ class TestDistillationTrainerVLM(TrlTestCase):
         previous_trainable_params = {n: param.clone() for n, param in trainer.model.named_parameters()}
         trainer.train()
 
-        assert trainer.state.log_history[-1]["train_loss"] is not None
+        assert torch.isfinite(torch.tensor(trainer.state.log_history[-1]["train_loss"]))
         # Both teachers score their own share of the completion tokens, with positive divergence (an absent teacher
         # would log NaN).
         entry = trainer.state.log_history[-2]
@@ -3723,7 +3727,7 @@ class TestDistillationTrainerVLM(TrlTestCase):
         previous_trainable_params = {n: param.clone() for n, param in trainer.model.named_parameters()}
         trainer.train()
 
-        assert trainer.state.log_history[-1]["train_loss"] is not None
+        assert torch.isfinite(torch.tensor(trainer.state.log_history[-1]["train_loss"]))
         # The text-only teacher of the batch gets no image tensor, and both teachers still score their own row
         entry = trainer.state.log_history[-2]
         assert entry["teacher/a/token_frac"] + entry["teacher/b/token_frac"] == pytest.approx(1.0)
@@ -3749,7 +3753,7 @@ class TestDistillationTrainerVLM(TrlTestCase):
         )
         trainer = DistillationTrainer(
             model=model_id,
-            teacher_model=model_id,  # self-distillation: no tiny+small VLM fixture pair exists
+            teacher_model=_TEACHER_MODEL_IDS[model_id],
             args=training_args,
             train_dataset=dataset,
         )
@@ -3994,7 +3998,11 @@ class TestDistillationTrainerVLM(TrlTestCase):
         # Check that the params have changed
         for n, param in previous_trainable_params.items():
             new_param = trainer.model.get_parameter(n)
-            assert not torch.equal(param, new_param), f"Parameter {n} has not changed."
+            # Gemma 4 Unified: no dataset here feeds `embed_audio`, so it gets no gradient. Assert it stays frozen.
+            if model_id == "trl-internal-testing/tiny-Gemma4UnifiedForConditionalGeneration" and "embed_audio" in n:
+                torch.testing.assert_close(param, new_param, rtol=0, atol=0, msg=f"Parameter {n} has changed.")
+            else:
+                assert not torch.equal(param, new_param), f"Parameter {n} has not changed."
 
     @pytest.mark.xfail(
         condition=Version(transformers.__version__) < Version("5.2.0"),
@@ -4224,7 +4232,7 @@ class TestDistillationTrainerVLM(TrlTestCase):
         )
         trainer = DistillationTrainer(
             model="trl-internal-testing/tiny-Mistral3ForConditionalGeneration",
-            teacher_model="trl-internal-testing/tiny-Mistral3ForConditionalGeneration",
+            teacher_model="trl-internal-testing/tiny-Mistral3ForConditionalGeneration-teacher",
             args=training_args,
             train_dataset=dataset,
             environment_factory=IncrementEnvironment,
@@ -4261,7 +4269,7 @@ class TestDistillationTrainerVLM(TrlTestCase):
         )
         trainer = DistillationTrainer(
             model="trl-internal-testing/tiny-Mistral3ForConditionalGeneration",
-            teacher_model="trl-internal-testing/tiny-Mistral3ForConditionalGeneration",
+            teacher_model="trl-internal-testing/tiny-Mistral3ForConditionalGeneration-teacher",
             args=training_args,
             train_dataset=dataset,
             environment_factory=IncrementEnvironment,
